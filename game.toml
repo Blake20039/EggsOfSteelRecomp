@@ -1,0 +1,56 @@
+# Autofilled by tools/new_project_layout/probe_disc.py from your legal dump.
+# Review before shipping. Runtime quirks / overlay seeds still need hand work.
+
+[game]
+name = "Eggs of Steel"
+id = "SLUS-00751"
+players = 1
+exe = "disc/SLUS_007.51"
+# Your own disc image; scripts/setup.ps1 passes the real path with --disc
+# and records it in disc.cfg.
+disc = "disc/game.cue"
+load_address = "0x80012000"
+entry_pc = "0x8003F8B4"
+text_size = "0x00062000"
+stack_base = "0x801FFFF0"
+
+# Digests are for data Track 01 (first BINARY FILE / TRACK 01).
+[prepare_disc]
+out_dir = "disc"
+bin_name = "Eggs of Steel - Charlie's Eggcellent Adventure (USA).bin"
+cue_name = "Eggs of Steel - Charlie's Eggcellent Adventure (USA).cue"
+boot_exe = "SLUS_007.51"
+known_sizes = [750697248]
+known_md5 = [
+  "2a9c0adc213b8e1471bd8976cf241ee6",
+]
+known_sha1 = [
+  "242df2964eee072efe0c87254829439d5097fe4e",
+]
+known_crc32 = [
+  "90151324",
+]
+
+[recompiler]
+seeds = "seeds/ghidra_funcs.txt"
+out_dir = "generated"
+strict = true
+
+[runtime]
+window_title = "Eggs of Steel"
+memcard_dir = "saves"
+overlay_cache = true
+
+[video]
+renderer = "opengl"
+aspect_ratio = "4:3"
+
+[controller]
+default_mode = "digital"
+
+# Online mount gate: digests + track count + optional TOC fingerprint
+# (see docs/NETPLAY.md).
+[netplay]
+require_cue = true
+required_tracks = 1
+required_disc_fp = "5fa910360c5b0649812cd455da564ad54d8c31983299d05d04eed493c1ae8df7"

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=EggsOfSteel
+Exec=EggsOfSteel_Recompiled
+Icon=eos
+Categories=Game;
+Terminal=false
