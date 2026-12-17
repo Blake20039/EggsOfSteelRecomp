@@ -15,6 +15,9 @@ param([Parameter(Mandatory = $true)][string]$Cue)
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
+# CMake writes long build commands to UTF-8 .bat files, and cmd reads those in the
+# console's code page: without this the build fails in folders with accented letters.
+try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false } catch { }
 
 # Known release: Eggs of Steel - Charlie's Eggcellent Adventure (USA),
 # SLUS-00751. One data track; SLUS_007.51 is the only executable on the disc.
