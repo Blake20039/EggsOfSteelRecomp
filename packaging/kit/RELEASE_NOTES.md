@@ -8,6 +8,10 @@ Git and other installs are not needed. Updating: see `START_HERE.txt` to keep yo
 
 [RecompLauncher](https://recomplauncher.com/game/eggsofsteelrecomp) can do all of this for you: its Easy Setup asks for your disc image, builds the game and starts it.
 
+**New in 0.1.2**
+
+- The build works in folders with accented or non-English letters (for example `C:\Users\José`).
+
 **New in 0.1.1**
 
 - RecompLauncher support: Easy Setup, video and volume settings on the game's page, and memory cards kept with the game.
