@@ -1,7 +1,7 @@
 # One-command setup: build the recompiler, extract and verify the game's
 # executable from YOUR disc image, recompile it, and build the game.
 #
-#   powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 "C:\path\Eggs of Steel (USA).cue"
+#   powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 "C:\path\Eggs of Steel (USA).cue"   (or .chd)
 #
 # Environment:
 #   PSXRECOMP_TOOLCHAIN_DIR  RetroPorting cmake-clang toolchain (default %USERPROFILE%\retcomm-toolchain)
@@ -24,7 +24,8 @@ $KnownExeSha1 = @{
 }
 
 function Step([string]$m) { Write-Host "== $m ==" -ForegroundColor Cyan }
-function Fail([string]$m) { Write-Host "setup: $m" -ForegroundColor Red; exit 1 }
+# Exit codes: 1 failed, 3 the disc image is not the one this needs (or is incomplete).
+function Fail([string]$m, [int]$code = 1) { Write-Host "setup: $m" -ForegroundColor Red; exit $code }
 function Run([string]$exe, [string[]]$argv) {
     & $exe @argv
     if ($LASTEXITCODE -ne 0) { Fail "$exe $($argv -join ' ') exited $LASTEXITCODE" }
@@ -44,14 +45,9 @@ $env:CC = "$tc\bin\clang.exe"; $env:CXX = "$tc\bin\clang++.exe"
 $env:AR = "$tc\bin\llvm-ar.exe"; $env:RANLIB = "$tc\bin\llvm-ranlib.exe"
 $env:RETCOMM_PYTHON = "$tc\python\python.exe"
 $env:PYTHONHOME = $null; $env:PYTHONPATH = $null; $env:PYTHONNOUSERSITE = "1"
+$env:PYTHONUNBUFFERED = "1"   # build output as it happens, for the progress lines
 $env:ZLIB_ROOT = "$tc\deps"; $env:SDL3_DIR = "$tc\deps\lib\cmake\SDL3"
 $Python = "$tc\python\python.exe"
-# bash runs the framework's build scripts: Git for Windows' bash if installed,
-# else the toolchain's busybox one (release kits need no Git install).
-if (-not (Get-Command bash -ErrorAction SilentlyContinue) -and (Test-Path "$tc\busybox\bin\bash.exe")) {
-    $env:Path = "$env:Path;$tc\busybox\bin"
-}
-if (-not (Get-Command bash -ErrorAction SilentlyContinue)) { Fail "bash not found (install Git for Windows)" }
 
 $jobs = $env:JOBS
 if (-not $jobs) {
@@ -74,37 +70,52 @@ if ($env:PSXRECOMP_FRAMEWORK) {
         Run git @("-C", $Root, "submodule", "update", "--init", "--recursive")
     }
 }
-Run bash @("$Fw/tools/ci/build_emitters.sh".Replace("\", "/"), "--jobs", "$jobs")
+# The recompiler itself, as the framework's tools/ci/build_emitters.sh builds
+# it, but without bash: players may not have Git, the toolchain's busybox bash
+# cannot run that script, and Git's bash hands CMake /e/... paths when a folder
+# name starts with "~".
+$tcFwd = $tc.Replace("\", "/")
+Run "$tc\bin\cmake.exe" @("-S", "$Fw\recompiler".Replace("\", "/"), "-B", "build-recompiler", "-G", "Ninja",
+    "-DCMAKE_BUILD_TYPE=Release", "-DPSXRECOMP_STATIC_CLI=ON",
+    "-DCMAKE_C_COMPILER=$tcFwd/bin/clang.exe", "-DCMAKE_CXX_COMPILER=$tcFwd/bin/clang++.exe")
+Run "$tc\bin\cmake.exe" @("--build", "build-recompiler", "--target", "psxrecomp-game", "psxrecomp-bios", "-j$jobs")
 
 # --- disc -----------------------------------------------------------------
 Step "Disc"
-if (-not (Test-Path -LiteralPath $Cue)) { Fail "cue not found: $Cue" }
+if (-not (Test-Path -LiteralPath $Cue)) { Fail "disc image not found: $Cue" 3 }
 $CueAbs = (Resolve-Path -LiteralPath $Cue).Path
-$trackLine = Select-String -LiteralPath $CueAbs -Pattern 'FILE\s+"(.+)"' | Select-Object -First 1
-if (-not $trackLine) { Fail "no FILE line in $CueAbs" }
-$Bin = Join-Path (Split-Path -Parent $CueAbs) $trackLine.Matches[0].Groups[1].Value
-if (-not (Test-Path -LiteralPath $Bin)) { Fail "data track missing: $Bin" }
+$IsChd = $CueAbs -match '\.chd$'
+if ($IsChd) {
+    # The recompile step below reads the CHD itself: it checks the uncompressed
+    # track against game.toml's known SHA-1 and extracts the executable.
+    Write-Host "  CHD: checked in the recompile step"
+} else {
+    $trackLine = Select-String -LiteralPath $CueAbs -Pattern 'FILE\s+"(.+)"' | Select-Object -First 1
+    if (-not $trackLine) { Fail "no FILE line in $CueAbs" 3 }
+    $Bin = Join-Path (Split-Path -Parent $CueAbs) $trackLine.Matches[0].Groups[1].Value
+    if (-not (Test-Path -LiteralPath $Bin)) { Fail "data track missing: $Bin" 3 }
 
-$skip = $env:EOS_SKIP_VERIFY -eq "1"
-if (-not $skip) {
-    Write-Host "  hashing data track (SHA-1)..."
-    $h = (Get-FileHash -LiteralPath $Bin -Algorithm SHA1).Hash.ToLower()
-    if ($h -ne $KnownTrackSha1) { Fail "data track SHA-1 $h is not the known USA release ($KnownTrackSha1). Set EOS_SKIP_VERIFY=1 to try anyway." }
-    Write-Host "  data track OK"
-}
+    $skip = $env:EOS_SKIP_VERIFY -eq "1"
+    if (-not $skip) {
+        Write-Host "  hashing data track (SHA-1)..."
+        $h = (Get-FileHash -LiteralPath $Bin -Algorithm SHA1).Hash.ToLower()
+        if ($h -ne $KnownTrackSha1) { Fail "data track SHA-1 $h is not the known USA release ($KnownTrackSha1). Set EOS_SKIP_VERIFY=1 to try anyway." 3 }
+        Write-Host "  data track OK"
+    }
 
-Step "Extract executables"
-$DiscDir = Join-Path $Root "disc"
-$lines = & $Python -I (Join-Path $PSScriptRoot "extract_disc.py") $CueAbs --out $DiscDir
-if ($LASTEXITCODE -ne 0) { Fail "extract_disc.py failed" }
-foreach ($l in $lines) {
-    Write-Host "  $l"
-    $parts = $l -split ' '
-    if ($parts[0] -eq "boot") { continue }
-    $want = $KnownExeSha1[$parts[0]]
-    if ($skip) { continue }
-    if (-not $want) { Fail "unexpected executable $($parts[0]) on disc; set EOS_SKIP_VERIFY=1 to continue" }
-    if ($parts[1] -ne $want) { Fail "$($parts[0]) SHA-1 $($parts[1]) != $want" }
+    Step "Extract executables"
+    $DiscDir = Join-Path $Root "disc"
+    $lines = & $Python -I (Join-Path $PSScriptRoot "extract_disc.py") $CueAbs --out $DiscDir
+    if ($LASTEXITCODE -ne 0) { Fail "extract_disc.py failed" }
+    foreach ($l in $lines) {
+        Write-Host "  $l"
+        $parts = $l -split ' '
+        if ($parts[0] -eq "boot") { continue }
+        $want = $KnownExeSha1[$parts[0]]
+        if ($skip) { continue }
+        if (-not $want) { Fail "unexpected executable $($parts[0]) on disc; set EOS_SKIP_VERIFY=1 to continue" 3 }
+        if ($parts[1] -ne $want) { Fail "$($parts[0]) SHA-1 $($parts[1]) != $want" 3 }
+    }
 }
 
 # game.toml carries a portable placeholder for the disc; the real path is
@@ -112,7 +123,13 @@ foreach ($l in $lines) {
 
 # --- recompile ------------------------------------------------------------
 Step "Recompile (generate)"
-Run $Python @("$Fw\psxrecomp_cli.py", "generate", "--config", "game.toml", "--project-root", ".", "--disc", $CueAbs)
+& $Python "$Fw\psxrecomp_cli.py" generate --config game.toml --project-root . --disc $CueAbs
+if ($LASTEXITCODE -eq 3) { Fail "the disc image is not the known USA release" 3 }   # EXIT_VERIFY
+if ($LASTEXITCODE -ne 0) { Fail "generate exited $LASTEXITCODE" }
+if ($IsChd) {
+    # Reading a CHD leaves an uncompressed copy of it in disc\; the game plays from the CHD.
+    Get-ChildItem -LiteralPath (Join-Path $Root "disc") -File | Where-Object { $_.Extension -in ".bin", ".cue" } | Remove-Item -Force
+}
 
 # --- build ----------------------------------------------------------------
 Step "Build ($jobs jobs) -> $BuildDir"
