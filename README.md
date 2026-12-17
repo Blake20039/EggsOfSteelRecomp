@@ -1,5 +1,7 @@
 # Eggs of Steel — Recompiled
 
+<a href="https://recomplauncher.com/game/eggsofsteelrecomp"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 A native PC build of *Eggs of Steel: Charlie's Eggcellent Adventure*
 (PlayStation, USA, SLUS-00751). The game's MIPS executable is statically
 recompiled to C by [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp)
@@ -23,8 +25,8 @@ copy of the game.
 | Platforms | Windows 10/11 x64 only so far; Linux / Steam Deck not attempted |
 
 Known gaps: a full playthrough has not been attempted; audio not compared
-against a reference; F11 is not bound to fullscreen yet (use Alt+Enter); no
-mute option yet.
+against a reference; F11 is not bound to fullscreen yet (use Alt+Enter); volume
+can be set to 0 in `settings.toml`, but there is no mute key yet.
 
 How the code runs: `SLUS_007.51` (the only executable on the disc, loaded at
 `0x80012000`) is recompiled to C at build time. Levels, graphics and sound are
@@ -33,13 +35,13 @@ streamed from your disc image at run time (`TEST.DLV` and the `PSX\` folder).
 ## Quick start: release kit (Windows 10/11 x64)
 
 The [Releases](https://github.com/Blake20039/EggsOfSteelRecomp/releases)
-page has a build kit, `EggsOfSteel-<version>-windows-kit.zip`. Like this
+page has a build kit, `EggsOfSteel-<version>-windows-x64-kit.zip`. Like this
 repository it holds no game code; it builds the game from your disc without
 Git or any manual setup.
 
 1. Unzip it to a short path, for example `C:\Games\EggsOfSteel`.
-2. Run **Build Eggs of Steel.bat** and choose your `.cue` (see the disc
-   requirements below). The first run downloads the RetroPorting toolchain
+2. Run **Build Eggs of Steel.bat** and choose your `.cue` or `.chd` (see the
+   disc requirements below). The first run downloads the RetroPorting toolchain
    (about 200 MB, checked by SHA-256) into the kit's `toolchain\` folder, then
    runs `scripts\setup.ps1`.
 3. Start the game with the **Eggs of Steel** shortcut the build made (in the
@@ -50,6 +52,21 @@ folder (`scripts\make_play_folder.ps1`); your settings live there, and the
 shortcut keeps memory cards in `%APPDATA%\eggs-of-steel-recomp\`. Running the
 build again replaces the game files and keeps your settings. The folder holds
 code compiled from your disc: it is for your own use, do not share it.
+
+### RecompLauncher
+
+[RecompLauncher](https://recomplauncher.com/game/eggsofsteelrecomp) installs
+the kit from this repository's releases and reads `recomplauncher.json` at its
+top. Its Easy Setup asks for your disc image, checks it and runs the build
+without a window (`Build Eggs of Steel.bat -Prepare`). Play then goes straight
+into the game. Window mode, V-Sync and volume are on the game's page, and
+"Controls and More Options" there opens the game's own settings window first.
+
+Under the launcher, memory cards are in the game's `recompdata\saves` folder
+instead of `%APPDATA%`. To keep playing from existing cards, copy your `.mcd`
+files there. Each new release builds again by itself.
+
+Windows only, like the kit: untested on Linux, Proton and the Steam Deck.
 
 ### Publishing a release (maintainers)
 
@@ -68,7 +85,7 @@ The rest of this section is for building from a git checkout.
 
 - Your own dump of *Eggs of Steel - Charlie's Eggcellent Adventure (USA)* as
   `.cue` + `.bin` (one data track; SHA-1 of the BIN
-  `242df2964eee072efe0c87254829439d5097fe4e`).
+  `242df2964eee072efe0c87254829439d5097fe4e`), or a `.chd` of the same disc.
 - Git for Windows: `winget install Git.Git`
 - The RetroPorting toolchain (clang, CMake, Ninja, Python, SDL3): download
   `cmake-clang-v1-windows-x64.zip` from
