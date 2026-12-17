@@ -1,0 +1,99 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Eggs of Steel Recompiled",
+  "repo": "Blake20039/EggsOfSteelRecomp",
+  "inputs": [
+    {
+      "id": "game",
+      "role": "game",
+      "label": "Your Eggs of Steel (USA, SLUS-00751) disc image: the .cue file, or a .chd",
+      "help": "With a .cue, keep its .bin in the same folder. The game reads the disc image while you play.",
+      "formats": [{ "type": "file", "extensions": ["cue", "chd"] }],
+      "check": { "ids": ["SLUS-00751"] }
+    }
+  ],
+  "prepare": {
+    "program": ["Build Eggs of Steel.bat"],
+    "args": ["-Prepare", "-Cue", "{input:game}"],
+    "label": "Building Eggs of Steel from your disc (the first time downloads the build tools, about 200 MB)",
+    "done": ["{install}/EggsOfSteel/Eggs_of_Steel.exe", "{install}/EggsOfSteel/build-stamp.txt"]
+  },
+  "start": {
+    "program": ["EggsOfSteel/Eggs_of_Steel.exe"],
+    "args": ["--no-launcher", "--disc", "{input:game}", "--memcard-dir", "{data}/saves"],
+    "env": {
+      "RETCOMM_TOOLCHAIN_SKIP_UPDATE": "1",
+      "RECOMP_UI_KEYBOARD_PROFILES_DIR": "{data}/keyboard-profiles"
+    }
+  },
+  "saves": [
+    "{data}/saves",
+    "{install}/EggsOfSteel/settings.toml",
+    "{install}/EggsOfSteel/keybinds.ini",
+    "{data}/keyboard-profiles"
+  ],
+  "config": [
+    {
+      "id": "main",
+      "format": "toml",
+      "file": [{ "path": "{install}/EggsOfSteel/settings.toml" }],
+      "new": { "settings_format": "2" }
+    }
+  ],
+  "settings": [
+    {
+      "id": "window",
+      "label": "Window",
+      "group": "Video",
+      "help": "Alt+Enter switches while you play.",
+      "choices": [
+        { "label": "Windowed", "set": { "video/fullscreen": "0" } },
+        { "label": "Full Screen", "set": { "video/fullscreen": "1" } }
+      ],
+      "defaults": { "video/fullscreen": "0" }
+    },
+    {
+      "id": "vsync",
+      "label": "V-Sync",
+      "group": "Video",
+      "help": "Stops tearing. Variable refresh needs a G-Sync or FreeSync screen.",
+      "choices": [
+        { "label": "On", "set": { "video/vsync": "\"on\"" } },
+        { "label": "Variable Refresh", "set": { "video/vsync": "\"vrr\"" } },
+        { "label": "Off", "set": { "video/vsync": "\"off\"" } }
+      ],
+      "defaults": { "video/vsync": "\"on\"" }
+    },
+    {
+      "id": "volume",
+      "label": "Volume",
+      "group": "Sound",
+      "help": "0 mutes the game.",
+      "slider": { "key": "audio/volume", "min": 0, "max": 100, "step": 5, "format": "%.0f" },
+      "defaults": { "audio/volume": "100" }
+    },
+    {
+      "id": "own_launcher",
+      "label": "Controls and More Options",
+      "group": "Game",
+      "in": "args",
+      "help": "Opens the game's own settings window before it starts: buttons, keys, mods and more video options.",
+      "choices": [
+        { "label": "Go Straight to the Game", "args": [] },
+        { "label": "Open Its Window First", "args": ["--launcher"] }
+      ]
+    }
+  ],
+  "folders": {
+    "game": [{ "path": "{install}/EggsOfSteel" }],
+    "saves": [{ "path": "{data}/saves" }],
+    "mods": [{ "path": "{install}/EggsOfSteel/mods" }],
+    "logs": [{ "path": "{data}/logs" }]
+  },
+  "actions": [
+    { "id": "saves", "label": "Open Memory Cards Folder", "open": "saves" },
+    { "id": "mods", "label": "Open Mods Folder", "open": "mods" }
+  ],
+  "system": { "windows": { "version": "10" } }
+}
